@@ -6,6 +6,7 @@ import com.reservation.model.Booking;
 import com.reservation.model.Train;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -53,6 +54,10 @@ public class BookingService {
             return Optional.empty();
         }
         return trainDao.findByNumber(trimmed);
+    }
+
+    public List<Train> findAllTrains() throws SQLException {
+        return trainDao.findAll();
     }
 
     public BookingResult book(

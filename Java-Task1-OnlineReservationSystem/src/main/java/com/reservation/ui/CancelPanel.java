@@ -248,13 +248,13 @@ public class CancelPanel extends JPanel {
                 "Are you sure you want to cancel booking PNR " + loadedBooking.pnr() + "?",
                 "Confirm Cancellation",
                 JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE
-        );
+                JOptionPane.WARNING_MESSAGE);
         if (choice != JOptionPane.YES_OPTION) {
             return;
         }
 
         String pnrToCancel = loadedBooking.pnr();
+        setStatus("Cancelling...", true);
         cancelButton.setEnabled(false);
         fetchButton.setEnabled(false);
 
@@ -277,8 +277,7 @@ public class CancelPanel extends JPanel {
                                 CancelPanel.this,
                                 "Booking PNR " + pnrToCancel + " has been cancelled.",
                                 "Cancellation Complete",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
+                                JOptionPane.INFORMATION_MESSAGE);
                     } else {
                         clearDetails();
                         setStatus("No booking found", false);
@@ -289,8 +288,7 @@ public class CancelPanel extends JPanel {
                             CancelPanel.this,
                             "Unable to cancel the booking right now. Please try again.",
                             "Cancellation Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+                            JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();
@@ -298,8 +296,7 @@ public class CancelPanel extends JPanel {
 
     private void showBooking(Booking booking) {
         loadedBooking = booking;
-        pnrValue.set
-
+        pnrValue.setText(booking.pnr());
         passengerValue.setText(booking.passengerName());
         trainValue.setText(booking.trainNumber() + " — " + booking.trainName());
         classValue.setText(booking.classType());

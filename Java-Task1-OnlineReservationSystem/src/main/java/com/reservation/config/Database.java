@@ -32,6 +32,7 @@ public class Database {
         Connection connection = DriverManager.getConnection(url);
         try (Statement stmt = connection.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON");
+            stmt.execute("PRAGMA busy_timeout = 5000");
         }
         return connection;
     }

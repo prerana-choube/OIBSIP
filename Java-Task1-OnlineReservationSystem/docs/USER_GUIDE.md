@@ -42,12 +42,14 @@ Use the default account created on first launch:
 ## Using the app
 
 ### Booking a ticket
+
 1. Click **Book Ticket** in the sidebar.
 2. Fill in the passenger name, class, journey date (`yyyy-MM-dd`, today or later), and pick two different stations.
 3. Type a 5-digit train number from the list below. The train name fills itself in automatically.
 4. Click **Book Ticket**. You'll get a confirmation popup with your 10-digit PNR and a **Copy PNR** button.
 
 ### Cancelling a ticket
+
 1. Click **Cancel Ticket** in the sidebar.
 2. Paste or type the 10-digit PNR and press **Fetch Booking** (or hit Enter).
 3. Check the booking details.

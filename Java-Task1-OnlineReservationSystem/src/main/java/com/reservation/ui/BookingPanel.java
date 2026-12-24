@@ -16,10 +16,10 @@ import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -28,24 +28,25 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
 
 /**
- * Two-column reservation form with live train-name auto-fill, inline
- * validation,
- * and a booking confirmation dialog with a Copy PNR button.
+ * Two-column reservation form with a train number selector, automatic train name
+ * fill, inline validation, and a booking confirmation dialog with Copy PNR.
  */
 public class BookingPanel extends JPanel {
     private final BookingService bookingService;
     private final int currentUserId;
-    private final AtomicInteger lookupSeq = new AtomicInteger(0);
+    private final Map<String, String> trainNamesByNumber = new LinkedHashMap<>();
 
     private final JTextField passengerNameField = new JTextField();
-    private final JTextField trainNumberField = new JTextField();
+    private final JComboBox<String> trainNumberCombo = new JComboBox<>();
     private final JTextField trainNameField = new JTextField();
     private final JComboBox<String> classCombo = createComboBox(Validator.CLASSES);
     private final JTextField journeyDateField = new JTextField();
@@ -61,6 +62,13 @@ public class BookingPanel extends JPanel {
 
     private final JButton bookButton = new JButton("Book Ticket");
     private final JButton clearButton = new JButton("Clear");
+    private final DefaultTableModel trainsTableModel = new DefaultTableModel(
+            new Object[]{"Train Number", "Train Name"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
 
     public BookingPanel(BookingService bookingService, int currentUserId) {
         this.bookingService = bookingService;
@@ -71,7 +79,8 @@ public class BookingPanel extends JPanel {
 
         buildHeader();
         buildFormCard();
-        attachTrainLookupListener();
+        trainNumberCombo.addActionListener(e -> updateSelectedTrainName());
+        loadAvailableTrains();
     }
 
     private void buildHeader() {
@@ -100,7 +109,7 @@ public class BookingPanel extends JPanel {
         card.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
 
         passengerNameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "e.g. Priya Nair");
-        trainNumberField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "5-digit number, e.g. 12951");
+        trainNumberCombo.addItem("");
         journeyDateField.putClientProperty(
                 FlatClientProperties.PLACEHOLDER_TEXT,
                 "yyyy-MM-dd (e.g. " + LocalDate.now().plusDays(1) + ")");
@@ -109,10 +118,10 @@ public class BookingPanel extends JPanel {
         trainNameField.setFocusable(false);
         trainNameField.setBackground(Theme.FIELD_READONLY_BG);
         trainNameField.setForeground(Theme.TEXT_PRIMARY);
-        trainNameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Auto-filled from train number");
+        trainNameField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Auto-filled from selected train");
 
         setFieldHeight(passengerNameField);
-        setFieldHeight(trainNumberField);
+        setFieldHeight(trainNumberCombo);
         setFieldHeight(trainNameField);
         setFieldHeight(classCombo);
         setFieldHeight(journeyDateField);
@@ -136,7 +145,7 @@ public class BookingPanel extends JPanel {
         gbc.gridy = 1;
         gbc.gridx = 0;
         gbc.insets = new Insets(0, 0, 12, 16);
-        card.add(fieldBlock("Train Number", trainNumberField, trainNumberError), gbc);
+        card.add(fieldBlock("Train Number", trainNumberCombo, trainNumberError), gbc);
 
         gbc.gridx = 1;
         gbc.insets = new Insets(0, 16, 12, 0);
@@ -186,10 +195,71 @@ public class BookingPanel extends JPanel {
         gbc.insets = new Insets(8, 0, 0, 0);
         card.add(actions, gbc);
 
-        JPanel wrapper = new JPanel(new BorderLayout());
+        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
         wrapper.setOpaque(false);
         wrapper.add(card, BorderLayout.NORTH);
+        wrapper.add(buildAvailableTrainsCard(), BorderLayout.CENTER);
         add(wrapper, BorderLayout.CENTER);
+    }
+
+    private JPanel buildAvailableTrainsCard() {
+        JPanel card = new JPanel(new BorderLayout(0, 10));
+        card.setBackground(Theme.CARD);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER, 1, true),
+                BorderFactory.createEmptyBorder(16, 24, 16, 24)
+        ));
+        card.putClientProperty(FlatClientProperties.STYLE, "arc: 16");
+
+        JLabel title = new JLabel("Available Trains (click a row to select)");
+        title.setFont(Theme.FONT_SUBHEADING);
+        title.setForeground(Theme.TEXT_PRIMARY);
+        card.add(title, BorderLayout.NORTH);
+
+        JTable table = new JTable(trainsTableModel);
+        table.setRowHeight(28);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getColumnModel().getColumn(0).setPreferredWidth(140);
+        table.getColumnModel().getColumn(1).setPreferredWidth(360);
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
+                int row = table.getSelectedRow();
+                String trainNo = trainsTableModel.getValueAt(row, 0).toString();
+                trainNumberCombo.setSelectedItem(trainNo);
+            }
+        });
+
+        JScrollPane scrollPane = new JScrollPane(table);
+        scrollPane.setPreferredSize(new Dimension(0, 150));
+        card.add(scrollPane, BorderLayout.CENTER);
+        return card;
+    }
+
+    private void loadAvailableTrains() {
+        new SwingWorker<List<Train>, Void>() {
+            @Override
+            protected List<Train> doInBackground() throws Exception {
+                return bookingService.findAllTrains();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    trainNamesByNumber.clear();
+                    trainNumberCombo.removeAllItems();
+                    trainNumberCombo.addItem("");
+                    trainsTableModel.setRowCount(0);
+                    for (Train train : get()) {
+                        trainNamesByNumber.put(train.trainNumber(), train.trainName());
+                        trainNumberCombo.addItem(train.trainNumber());
+                        trainsTableModel.addRow(new Object[]{train.trainNumber(), train.trainName()});
+                    }
+                    updateSelectedTrainName();
+                } catch (InterruptedException | ExecutionException ignored) {
+                    // Leave list empty if lookup fails.
+                }
+            }
+        }.execute();
     }
 
     private JPanel fieldBlock(String labelText, JComponent input, JLabel errorLabel) {
@@ -206,73 +276,23 @@ public class BookingPanel extends JPanel {
         return block;
     }
 
-    private void attachTrainLookupListener() {
-        trainNumberField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                lookupTrainAsync();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                lookupTrainAsync();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                lookupTrainAsync();
-            }
-        });
-    }
-
-    private void lookupTrainAsync() {
-        String text = Validator.trim(trainNumberField.getText());
-        int seq = lookupSeq.incrementAndGet();
-
-        if (text.isEmpty()) {
+    private void updateSelectedTrainName() {
+        String selected = selectedValue(trainNumberCombo);
+        if (selected.isEmpty()) {
             trainNameField.setText("");
-            trainNameField.setForeground(Theme.TEXT_PRIMARY);
             return;
         }
-        if (text.length() != 5 || !text.chars().allMatch(Character::isDigit)) {
-            trainNameField.setText("");
-            trainNameField.setForeground(Theme.TEXT_PRIMARY);
-            return;
-        }
-
-        new SwingWorker<Optional<Train>, Void>() {
-            @Override
-            protected Optional<Train> doInBackground() throws Exception {
-                return bookingService.findTrain(text);
-            }
-
-            @Override
-            protected void done() {
-                if (seq != lookupSeq.get()) {
-                    return;
-                }
-                try {
-                    Optional<Train> trainOpt = get();
-                    if (trainOpt.isPresent()) {
-                        trainNameField.setText(trainOpt.get().trainName());
-                        trainNameField.setForeground(Theme.TEXT_PRIMARY);
-                        trainNumberError.setText(" ");
-                    } else {
-                        trainNameField.setText("Train not found");
-                        trainNameField.setForeground(Theme.ERROR);
-                    }
-                } catch (InterruptedException | ExecutionException ex) {
-                    trainNameField.setText("");
-                }
-            }
-        }.execute();
+        String name = trainNamesByNumber.getOrDefault(selected, "");
+        trainNameField.setText(name);
+        trainNameField.setForeground(Theme.TEXT_PRIMARY);
+        trainNumberError.setText(" ");
     }
 
     private void submitBooking() {
         clearErrors();
 
         String passengerName = passengerNameField.getText();
-        String trainNumber = trainNumberField.getText();
+        String trainNumber = selectedValue(trainNumberCombo);
         String classType = selectedValue(classCombo);
         String journeyDate = journeyDateField.getText();
         String source = selectedValue(sourceCombo);
@@ -404,7 +424,7 @@ public class BookingPanel extends JPanel {
 
     private void clearForm() {
         passengerNameField.setText("");
-        trainNumberField.setText("");
+        trainNumberCombo.setSelectedIndex(0);
         trainNameField.setText("");
         trainNameField.setForeground(Theme.TEXT_PRIMARY);
         classCombo.setSelectedIndex(0);
