@@ -33,5 +33,5 @@ All data lives in memory only—closing the program resets everything.
 - **`Bank.java`** — Stores the demo accounts, hashes and verifies PINs using salted **PBKDF2WithHmacSHA256** (constant-time check via `MessageDigest.isEqual`), clears `char[]` PIN arrays after checking, and completes every validation check before moving money in a transfer.
 - **`Account.java`** — Keeps `balance`, `pinHash`, `salt`, and the transaction `ArrayList` private. Returns transaction history as a read-only copy.
 - **`Transaction.java`** — Immutable entry storing the type (`Deposit`, `Withdraw`, `Transfer Out`, `Transfer In`), `BigDecimal` amount, and counterparty user ID (if it was a transfer).
-
+done
 For the full design notes, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
