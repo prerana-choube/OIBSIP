@@ -52,5 +52,5 @@ Builds the Swing window and connects user actions to `GameRound`:
 - Checks that input is a whole number and inside the allowed range before passing it to `GameRound`.
 - Updates the screen after every guess, disables input when a round ends, and adds the result to the score history list.
 - Contains the `main` method, which launches the window on the Swing event thread with `SwingUtilities.invokeLater`.
-
+done
 For the full design notes, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
